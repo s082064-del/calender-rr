@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自動聯網佳句 + 雙制時鐘日曆</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
+        }
+
+        /* 網頁整體背景：深灰色 */
+        body {
+            background-color: #2f3542;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            display: flex;
+            width: 100%;
+            max-width: 900px;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        /* 左區塊背景：深棕色（每日佳句） */
+        .left-panel {
+            flex: 1;
+            background-color: #4a3728;
+            color: #f1f2f6;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            position: relative;
+        }
+
+        .quote-title {
+            font-size: 1.1rem;
+            color: #dcdde1;
+            opacity: 0.8;
+            margin-bottom: 20px;
+            letter-spacing: 2px;
+        }
+
+        .quote-content {
+            font-size: 1.6rem;
+            font-weight: bold;
+            line-height: 1.6;
+            margin-bottom: 20px;
+            min-height: 150px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.5s ease;
+            color: #ffeaa7;
+        }
+
+        .quote-author {
+            font-size: 1rem;
+            color: #b2bec3;
+            font-style: italic;
+            min-height: 24px;
+        }
+
+        .refresh-tip {
+            position: absolute;
+            bottom: 15px;
+            font-size: 0.8rem;
+            color: #b2bec3;
+            opacity: 0.6;
+        }
+
+        /* 右區塊背景：乾淨的淺灰色底 */
+        .right-panel {
+            flex: 1;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background-color: #f5f6fa;
+        }
+
+        /* ================= 傳統圓形時鐘區塊 ================= */
+        .clock {
+            width: 200px;
+            height: 200px;
+            border: 8px solid #2f3542;
+            border-radius: 50%;
+            position: relative;
+            margin-bottom: 25px;
+            z-index: 1;
+            overflow: hidden;
+            background-color: #ffffff; /* 圖片載入前的基底白底 */
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.05), 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        /* 關鍵：利用偽元素將真實雲圖固定放入時鐘背景，並設定透明度 */
+        .clock::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: url('cloud.jpg') no-repeat center center;
+            background-size: cover;
+            opacity: 0.45; /* 雲圖淡化不透明度（45%），讓黑字看得很清楚 */
+            z-index: -1;   /* 確保圖片壓在指針和數字下面 */
+        }
+
+        /* 時鐘中心紅點 */
+        .clock::after {
+            content: '';
+            width: 12px;
+            height: 12px;
+            background: #d63031;
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+        }
+
+        /* 時鐘數字樣式 */
+        .number {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            font-weight: bold;
+            color: #2f3542;
+            font-size: 1.1rem;
+            padding: 8px;
+            transform-origin: 50% 50%;
+            z-index: 2;
+        }
+
+        .n1 { transform: rotate(30deg); }  .n1 span { transform: rotate(-30deg); }
+        .n2 { transform: rotate(60deg); }  .n2 span { transform: rotate(-60deg); }
+        .n3 { transform: rotate(90deg); }  .n3 span { transform: rotate(-90deg); }
+        .n4 { transform: rotate(120deg); } .n4 span { transform: rotate(-120deg); }
+        .n5 { transform: rotate(150deg); } .n5 span { transform: rotate(-150deg); }
+        .n6 { transform: rotate(180deg); } .n6 span { transform: rotate(-180deg); }
+        .n7 { transform: rotate(210deg); } .n7 span { transform: rotate(-210deg); }
+        .n8 { transform: rotate(240deg); } .n8 span { transform: rotate(-240deg); }
+        .n9 { transform: rotate(270deg); } .n9 span { transform: rotate(-270deg); }
+        .n10 { transform: rotate(300deg); } .n10 span { transform: rotate(-300deg); }
+        .n11 { transform: rotate(330deg); } .n11 span { transform: rotate(-330deg); }
+        .n12 { transform: rotate(0deg); }   .n12 span { transform: rotate(0deg); }
+
+        .number span { display: inline-block; }
+
+        /* 指針樣式 */
+        .hand {
+            position: absolute;
+            bottom: 50%;
+            left: 50%;
+            transform-origin: bottom;
+            border-radius: 4px;
+            z-index: 5;
+        }
+
+        .hour-hand { width: 6px; height: 50px; background: #2f3542; margin-left: -3px; }
+        .min-hand { width: 4px; height: 75px; background: #747d8c; margin-left: -2px; }
+        .sec-hand { width: 2px; height: 85px; background: #d63031; margin-left: -1px; }
+
+
+        /* ================= 數位時鐘區塊 ================= */
+        .digital-clock {
+            background-color: #2f3542;
+            color: #ffeaa7;
+            padding: 10px 25px;
+            border-radius: 8px 8px 0 0; 
+            font-size: 2rem;
+            font-weight: bold;
+            letter-spacing: 2px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Courier New', Courier, monospace;
+            width: 100%;
+            max-width: 260px;
+        }
+        
+        .digital-clock .sec {
+            font-size: 1.3rem;
+            color: #ff7675;
+            margin-left: 6px;
+            align-self: flex-end;
+            padding-bottom: 4px;
+        }
+
+
+        /* ================= 今日日期月曆區塊 ================= */
+        .date-display {
+            text-align: center;
+            padding: 12px 20px;
+            border-radius: 0 0 8px 8px; 
+            position: relative;
+            z-index: 1;
+            overflow: hidden;
+            border: 2px solid #2f3542;
+            border-top: none; 
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #2f3542;
+            letter-spacing: 1px;
+            width: 100%;
+            max-width: 260px;
+            background-color: #ffffff; /* 圖片載入前的基底白底 */
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+
+        /* 關鍵：利用偽元素將真實森林風景圖固定放入月曆背景，並設定透明度 */
+        .date-display::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: url('beauty.jpg') no-repeat center center;
+            background-size: cover;
+            opacity: 0.45; /* 森林圖淡化不透明度（45%），兼顧美觀與文字辨識 */
+            z-index: -1;   /* 確保圖片壓在日期文字下面 */
+        }
+
+        @media (max-width: 768px) {
+            .container { flex-direction: column; }
+            .left-panel { padding: 60px 20px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="left-panel">
+            <div class="quote-title">每分鐘自動聯網更新</div>
+            <div class="quote-content" id="quote">正在連線網路尋找佳句...</div>
+            <div class="quote-author" id="author"></div>
+            <div class="refresh-tip">每 60 秒自動更換下一句</div>
+        </div>
+
+        <div class="right-panel">
+            <div class="clock">
+                <div class="number n1"><span>1</span></div>
+                <div class="number n2"><span>2</span></div>
+                <div class="number n3"><span>3</span></div>
+                <div class="number n4"><span>4</span></div>
+                <div class="number n5"><span>5</span></div>
+                <div class="number n6"><span>6</span></div>
+                <div class="number n7"><span>7</span></div>
+                <div class="number n8"><span>8</span></div>
+                <div class="number n9"><span>9</span></div>
+                <div class="number n10"><span>10</span></div>
+                <div class="number n11"><span>11</span></div>
+                <div class="number n12"><span>12</span></div>
+
+                <div class="hand hour-hand" id="hour-hand"></div>
+                <div class="hand min-hand" id="min-hand"></div>
+                <div class="hand sec-hand" id="sec-hand"></div>
+            </div>
+
+            <div class="digital-clock">
+                <span id="dig-time">00:00</span>
+                <span class="sec" id="dig-sec">00</span>
+            </div>
+
+            <div class="date-display" id="date-display">
+                日期載入中...
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ======= 1. 聯網抓取佳句功能 =======
+        async function fetchOnlineQuote() {
+            const quoteEl = document.getElementById('quote');
+            const authorEl = document.getElementById('author');
+            
+            try {
+                quoteEl.style.opacity = 0;
+                authorEl.style.opacity = 0;
+                
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 5000);
+                
+                const response = await fetch('https://v1.hitokoto.cn/?c=c&c=d&c=e&c=h', { signal: controller.signal });
+                clearTimeout(timeoutId);
+                
+                const data = await response.json();
+                
+                setTimeout(() => {
+                    quoteEl.innerText = `「${data.hitokoto}」`;
+                    authorEl.innerText = data.from_author ? `— ${data.from_author} 《${data.from}》` : `— 《${data.from}》`;
+                    quoteEl.style.opacity = 1;
+                    authorEl.style.opacity = 1;
+                }, 300);
+
+            } catch (error) {
+                setTimeout(() => {
+                    quoteEl.innerText = "「順境展現才華，逆境締造品格。」";
+                    authorEl.innerText = "— 備用格言";
+                    quoteEl.style.opacity = 1;
+                    authorEl.style.opacity = 1;
+                }, 300);
+            }
+        }
+
+        fetchOnlineQuote();
+        setInterval(fetchOnlineQuote, 60000);
+
+        // ======= 2. 時鐘與日期同步更新 =======
+        function updateClockAndCalendar() {
+            const now = new Date();
+
+            // 取得與格式化日期
+            const date = now.getDate();
+            const month = now.getMonth() + 1;
+            const year = now.getFullYear();
+            const dayNames = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+            const dayOfWeek = dayNames[now.getDay()];
+
+            const displayDate = date < 10 ? '0' + date : date;
+            const displayMonth = month < 10 ? '0' + month : month;
+
+            // 更新今日日期欄位文字
+            document.getElementById('date-display').innerText = `${year}年 ${displayMonth}月 ${displayDate}日 · ${dayOfWeek}`;
+
+            // 更新圓形時鐘指針角度
+            const seconds = now.getSeconds();
+            const minutes = now.getMinutes();
+            const hours = now.getHours();
+
+            const secDegrees = (seconds / 60) * 360;
+            const minDegrees = ((minutes / 60) * 360) + ((seconds / 60) * 6);
+            const hourDegrees = ((hours % 12) / 12 * 360) + ((minutes / 60) * 30);
+
+            const secHand = document.getElementById('sec-hand');
+            const minHand = document.getElementById('min-hand');
+            const hourHand = document.getElementById('hour-hand');
+
+            if (secHand) secHand.style.transform = `rotate(${secDegrees}deg)`;
+            if (minHand) minHand.style.transform = `rotate(${minDegrees}deg)`;
+            if (hourHand) hourHand.style.transform = `rotate(${hourDegrees}deg)`;
+
+            // 更新數位時鐘
+            const displayHours = hours < 10 ? '0' + hours : hours;
+            const displayMinutes = minutes < 10 ? '0' + minutes : minutes;
+            const displaySeconds = seconds < 10 ? '0' + seconds : seconds;
+
+            document.getElementById('dig-time').innerText = `${displayHours}:${displayMinutes}`;
+            document.getElementById('dig-sec').innerText = displaySeconds;
+        }
+
+        setInterval(updateClockAndCalendar, 1000);
+        updateClockAndCalendar(); // 初始化執行
+    </script>
+
+</body>
+</html>
